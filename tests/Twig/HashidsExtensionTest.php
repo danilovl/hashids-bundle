@@ -24,7 +24,7 @@ class HashidsExtensionTest extends TestCase
         $this->twig->addExtension($hashidsExtension);
     }
 
-    #[DataProvider('filtersProvider')]
+    #[DataProvider('provideFiltersCases')]
     public function testFilters(string $template, string $result): void
     {
         $output = $this->twig->createTemplate($template)->render();
@@ -32,7 +32,7 @@ class HashidsExtensionTest extends TestCase
         $this->assertEquals($output, $result);
     }
 
-    public static function filtersProvider(): Generator
+    public static function provideFiltersCases(): Generator
     {
         yield ["{{ 1 | hashids_encode }}", 'JjzrKkrqKQ'];
         yield ["{{ 283 | hashids_encode }}", 'gBAd03KoG2'];
