@@ -2,38 +2,35 @@
 
 namespace Danilovl\HashidsBundle\DependencyInjection;
 
-use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Config\FileLocator;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
-use Symfony\Component\Yaml\Yaml;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 
 class HashidsExtension extends Extension
 {
+    public const string PARAMETER_SALT = 'danilovl.hashids.salt';
+
+    public const string PARAMETER_MIN_HASH_LENGTH = 'danilovl.hashids.min_hash_length';
+
+    public const string PARAMETER_ALPHABET = 'danilovl.hashids.alphabet';
+
+    public const string PARAMETER_ENABLE_PARAM_CONVERTER = 'danilovl.hashids.enable_param_converter';
+
     private const string DIR_CONFIG = '/../Resources/config';
-    private const string DIR_CONFIG_PARAM = self::DIR_CONFIG . '/parameters.yaml';
 
     public function load(array $configs, ContainerBuilder $container): void
     {
-        $configuration = new Configuration;
-        $config = $this->processConfiguration($configuration, $configs);
+        $config = $this->processConfiguration(new Configuration, $configs);
+
+        $container->setParameter(self::PARAMETER_SALT, $config['salt']);
+        $container->setParameter(self::PARAMETER_MIN_HASH_LENGTH, $config['min_hash_length']);
+        $container->setParameter(self::PARAMETER_ALPHABET, $config['alphabet']);
+        $container->setParameter(self::PARAMETER_ENABLE_PARAM_CONVERTER, $config['enable_param_converter']);
 
         $loader = new YamlFileLoader($container, new FileLocator(__DIR__ . self::DIR_CONFIG));
         $loader->load('services.yaml');
         $loader->load('twig.yaml');
-
-        $this->createParameters($container, $config);
-    }
-
-    private function createParameters(ContainerBuilder $container, array $config): void
-    {
-        /** @var array $yamlParameter */
-        $yamlParameter = Yaml::parseFile(__DIR__ . self::DIR_CONFIG_PARAM);
-        $parameters = $yamlParameter['hashids']['parameters'] ?? [];
-
-        foreach ($parameters as $parameter) {
-            $container->setParameter("danilovl.hashids.{$parameter}", $config[$parameter]);
-        }
     }
 
     public function getAlias(): string

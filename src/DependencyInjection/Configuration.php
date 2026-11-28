@@ -9,6 +9,10 @@ class Configuration implements ConfigurationInterface
 {
     public const string ALIAS = 'danilovl_hashids';
 
+    public const string DEFAULT_ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890';
+
+    private const int MIN_ALPHABET_LENGTH = 16;
+
     public function getConfigTreeBuilder(): TreeBuilder
     {
         $treeBuilder = new TreeBuilder(self::ALIAS);
@@ -16,15 +20,19 @@ class Configuration implements ConfigurationInterface
 
         $rootNode
             ->children()
-                ->scalarNode('salt')
+                ->stringNode('salt')
                     ->defaultValue('')
                 ->end()
                 ->integerNode('min_hash_length')
                     ->defaultValue(0)
                     ->min(0)
                 ->end()
-                ->scalarNode('alphabet')
-                    ->defaultValue('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890')
+                ->stringNode('alphabet')
+                    ->defaultValue(self::DEFAULT_ALPHABET)
+                    ->validate()
+                        ->ifTrue(self::isInvalidAlphabet(...))
+                        ->thenInvalid('The alphabet must contain at least 16 unique characters and no spaces, %s given.')
+                    ->end()
                 ->end()
                 ->booleanNode('enable_param_converter')
                     ->defaultFalse()
@@ -32,5 +40,17 @@ class Configuration implements ConfigurationInterface
             ->end();
 
         return $treeBuilder;
+    }
+
+    private static function isInvalidAlphabet(string $alphabet): bool
+    {
+        if (str_contains($alphabet, ' ')) {
+            return true;
+        }
+
+        $characters = mb_str_split($alphabet);
+        $uniqueCharacters = array_unique($characters);
+
+        return count($uniqueCharacters) < self::MIN_ALPHABET_LENGTH;
     }
 }

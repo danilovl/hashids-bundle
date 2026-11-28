@@ -1,4 +1,4 @@
-image: php:8.3-alpine
+image: php:8.5-alpine
 
 pipelines:
   default:
@@ -8,4 +8,4 @@ pipelines:
           - apk update && apk add gmp-dev && docker-php-ext-install gmp
           - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
           - composer install
-          - vendor/bin/phpunit tests
+          - composer tests

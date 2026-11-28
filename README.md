@@ -37,22 +37,34 @@ return [
 
 ### 2. Usage
 
-Project parameters.
+Bundle configuration.
 
 ```yaml
-# config/services.yaml
+# config/packages/danilovl_hashids.yaml
 
 danilovl_hashids:
-  salt: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'
-  min_hash_length: 20
+  salt: 'my-secret-salt'
+  min_hash_length: 10
   alphabet: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'
-  enable_param_converter: false 
+  enable_param_converter: false
 ```
 
+The alphabet must contain at least 16 unique characters and no spaces.
+
+> Hashids 5.0.2 is the last release of the library, it is continued as [Sqids](https://sqids.org/php).
+> Use `danilovl/sqids-bundle` for new projects: Sqids produces other ids, so switching an existing project breaks published URLs.
 
 #### 2.1 ParamConverter
 
-HashidsBundle automatically provides decode hashids request parameters.
+With `enable_param_converter: true` the bundle decodes request attributes before `EntityValueResolver` loads the entity.
+
+The decoded attributes are:
+
+* the identifier fields of the entity (`id`) and the argument name (`{conversation}` for `Conversation $conversation`)
+* the request attributes from `#[MapEntity(mapping: [...])]` and `#[MapEntity(id: ...)]`
+* the name of a non-class argument (`int $id`)
+
+A value is replaced only when it is a string that decodes to exactly one number. An unknown hash stays as is, so the entity is not found and the response is 404.
 
 Routes.
 
@@ -62,25 +74,26 @@ Routes.
 conversation_detail:
   path: /detail/{id}
   requirements:
-    id: '^[a-zA-Z0-9]{10}$'
+    id: '[a-zA-Z0-9]{10,}'
   defaults:
-    _controller: App\Controller\ConversationController:detail
+    _controller: App\Controller\ConversationController::detail
   methods: [GET, POST]
 ```
 
-In controllers requirement `id` will be decoded and `ParamConverter` will try to find `Conversation` by id.
+In the controller the `id` attribute is decoded and `EntityValueResolver` finds `Conversation` by id.
 
 ```php
 <?php declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Entity\Conversation;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class ConversationController extends AbstractController
 {
-    public function detail(Request $request, Conversation $conversation): Response
+    public function detail(Conversation $conversation): Response
     {
         return $this->render('conversation/detail.html.twig', [
             'conversation' => $conversation
@@ -89,7 +102,7 @@ class ConversationController extends AbstractController
 }
 ```
 
-Attribute if using `MapEntity` with specific keys in request.
+Attribute for request attributes with other names. It can be placed on a method or on a class (invokable controllers).
 
 ```php
 #[HashidsRequestConverterAttribute(requestAttributesKeys: ['id_work', 'id_task'])]
@@ -106,34 +119,7 @@ public function edit(
 
 #### 2.2 Service
 
-Get service `HashidsService::class` in controller.
-
-```php
-<?php declare(strict_types=1);
-
-namespace App\Controller;
-
-use Danilovl\HashidsBundle\Service\HashidsService;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
-
-class UserController extends AbstractController
-{
-    public function detail(Request $request): Response
-    {
-        $userId = $this->get(HashidsService::class)->decode($request->get('id'));
-        if ($userId) {
-            $userId = $this->get(HashidsService::class)->encode($request->get('id'));
-        }
-
-        return $this->render('profile/edit.html.twig', [
-            'userId' => $userId
-        ]);
-    }
-}
-```
-
-Simple DI integration.
+Inject `HashidsServiceInterface`.
 
 ```php
 <?php declare(strict_types=1);
@@ -142,24 +128,26 @@ namespace App\Controller;
 
 use Danilovl\HashidsBundle\Interfaces\HashidsServiceInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\{
+    Request,
+    Response
+};
 
 class UserController extends AbstractController
 {
-    public function __construct(private HashidsServiceInterface $hashidsService)
-    {
-    }
+    public function __construct(private readonly HashidsServiceInterface $hashidsService) {}
 
     public function detail(Request $request): Response
     {
-        $userId = $this->hashidsService->decode($request->get('id'));
-        if ($userId) {
-            $userId = $this->hashidsService->encode($request->get('id'));
+        $hash = $request->query->getString('id');
+        $numbers = $this->hashidsService->decode($hash);
+        if (count($numbers) !== 1) {
+            throw $this->createNotFoundException();
         }
 
-        return $this->render('profile/edit.html.twig', [
-            'userId' => $userId
+        return $this->render('profile/detail.html.twig', [
+            'userId' => $numbers[0],
+            'hash' => $this->hashidsService->encode($numbers[0])
         ]);
     }
 }
@@ -178,15 +166,21 @@ Hashids `encode` filter in templates.
    </a>
 ```
 
-Hashids `decode` filter in templates.
+Hashids `decode` filter returns a list of numbers.
 
 ```twig
-   <a target="_blank"
-      href="{{ path('user_detail', { 'id': user.id | hashids_decode }) }}"
-      class="btn btn-primary btn-xs">
-       <i class="fa fa-desktop"></i>
-       {{ 'app.form.action.show_detail' | trans() }}
-   </a>
+   {% set ids = hash | hashids_decode %}
+   {% if ids | length == 1 %}
+       User id: {{ ids | first }}
+   {% endif %}
+```
+
+### 3. Development
+
+```bash
+composer tests
+composer phpstan
+composer cs-fixer-check
 ```
 
 ## License

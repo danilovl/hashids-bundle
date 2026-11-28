@@ -1,0 +1,8 @@
+<?php declare(strict_types=1);
+
+namespace Danilovl\HashidsBundle\Tests\Support\Mock\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+class Article extends AbstractIdentifiable {}

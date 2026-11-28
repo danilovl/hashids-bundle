@@ -5,16 +5,21 @@ services:
 
   Danilovl\HashidsBundle\Service\HashidsService:
     arguments:
-      - '%danilovl.hashids.salt%'
-      - '%danilovl.hashids.min_hash_length%'
-      - '%danilovl.hashids.alphabet%'
+      $salt: '%danilovl.hashids.salt%'
+      $minHashLength: '%danilovl.hashids.min_hash_length%'
+      $alphabet: '%danilovl.hashids.alphabet%'
 
   Danilovl\HashidsBundle\Interfaces\HashidsServiceInterface: '@Danilovl\HashidsBundle\Service\HashidsService'
+
+  Danilovl\HashidsBundle\Request\HashidsRequestDecoder:
+    public: false
 
   Danilovl\HashidsBundle\ParamConverter\HashidsParamConverter:
     arguments:
       $enable: '%danilovl.hashids.enable_param_converter%'
+      $managerRegistry: '@?doctrine'
     tags:
+      # before EntityValueResolver (110), it only rewrites request attributes
       - { name: controller.argument_value_resolver, priority: 222 }
 
   Danilovl\HashidsBundle\EventListener\KernelListener:
